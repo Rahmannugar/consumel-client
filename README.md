@@ -62,6 +62,19 @@ Build the production application:
 bun run build --webpack
 ```
 
+Run the complete CI and deployment verification:
+
+```bash
+bun run verify:build
+```
+
+This runs Biome checks, then one production webpack build with Next.js's
+built-in TypeScript checking. GitHub runs this command for pushes to
+`development`; pull requests do not start another run. The existing Vercel Git
+integration runs the same command for `main` and publishes only after success.
+`vercel.json` configures the locked dependency install and build command.
+GitHub does not repeat client verification on `main`.
+
 ## Contact
 
 [Book a 30-minute meeting with the Consumel team](https://cal.com/rahmannugar/30min).

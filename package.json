@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "verify:build": "biome check . && next build --webpack",
     "start": "next start",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
