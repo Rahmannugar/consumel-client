@@ -7,6 +7,8 @@ import {
   archiveAllowancePlan,
   createAllowancePlan,
   loadAllowancePlan,
+  loadAllowancePlanAssignments,
+  loadAllowancePlanRevisions,
   loadAllowancePlans,
   saveAllowanceSource,
   updateAllowancePlan,
@@ -34,12 +36,29 @@ export function useAllowancePlan(context: BalanceContext, key: string, enabled =
     enabled,
   });
 }
+export function useAllowancePlanAssignments(context: BalanceContext, key: string) {
+  return useInfiniteQuery({
+    queryKey: ["allowance-plan-assignments", context.projectId, context.environment, key],
+    queryFn: ({ pageParam }) => loadAllowancePlanAssignments(context, key, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+}
+export function useAllowancePlanRevisions(context: BalanceContext, key: string) {
+  return useInfiniteQuery({
+    queryKey: ["allowance-plan-revisions", context.projectId, context.environment, key],
+    queryFn: ({ pageParam }) => loadAllowancePlanRevisions(context, key, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+}
 export function useAllowancePlanMutations(context: BalanceContext) {
   const client = useQueryClient();
   async function refresh() {
     await Promise.all(
-      ["allowance-plans", "allowance-plan", "allowance"].map((key) =>
-        client.invalidateQueries({ queryKey: [key, context.projectId, context.environment] }),
+      ["allowance-plans", "allowance-plan", "allowance-plan-revisions", "allowance"].map(
+        (key) =>
+          client.invalidateQueries({ queryKey: [key, context.projectId, context.environment] }),
       ),
     );
   }
@@ -62,7 +81,20 @@ export function useAllowancePlanMutations(context: BalanceContext) {
     archive: useMutation({
       mutationFn: (plan: AllowancePlan) => archiveAllowancePlan(context, plan),
       onSuccess: refresh,
-      onError,
+      onError: async (error, plan) => {
+        if (error instanceof APIError && error.code === "allowance_plan_in_use") {
+          await client.invalidateQueries({
+            queryKey: [
+              "allowance-plan-assignments",
+              context.projectId,
+              context.environment,
+              plan.key,
+            ],
+          });
+        } else {
+          await onError(error);
+        }
+      },
     }),
   };
 }
@@ -76,8 +108,8 @@ export function useSaveAllowanceSource(
     mutationFn: (input: AllowanceSourceInput) =>
       saveAllowanceSource(context, customerId, meterKey, input),
     onSuccess: async () => {
-      await Promise.all(
-        [
+      await Promise.all([
+        ...[
           "allowance",
           "allowance-periods",
           "balances",
@@ -89,7 +121,10 @@ export function useSaveAllowanceSource(
             queryKey: [key, context.projectId, context.environment, customerId],
           }),
         ),
-      );
+        client.invalidateQueries({
+          queryKey: ["allowance-plan-assignments", context.projectId, context.environment],
+        }),
+      ]);
     },
     onError: async (error) => {
       if (error instanceof APIError && error.code === "allowance_version_conflict")

@@ -34,8 +34,8 @@ export function useSaveAllowance(
       }
     },
     onSuccess: async () => {
-      await Promise.all(
-        [
+      await Promise.all([
+        ...[
           "allowance-periods",
           "allowance",
           "balances",
@@ -47,7 +47,10 @@ export function useSaveAllowance(
             queryKey: [key, context.projectId, context.environment, customerId],
           }),
         ),
-      );
+        client.invalidateQueries({
+          queryKey: ["allowance-plan-assignments", context.projectId, context.environment],
+        }),
+      ]);
     },
   });
 }

@@ -16,7 +16,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { allowancePlanFormSchema } from "@/lib/allowance-plans/allowance-plan.validation";
-import { allowancePlanErrorMessage } from "@/lib/allowance-plans/allowance-plans.service";
+import {
+  type AllowancePlanRevision,
+  allowancePlanErrorMessage,
+} from "@/lib/allowance-plans/allowance-plans.service";
 import type { AllowancePlan } from "@/lib/allowance-plans/allowance-plans.types";
 import { useAllowancePlanMutations } from "@/lib/allowance-plans/useAllowancePlans";
 import { APIError } from "@/lib/api/api-client";
@@ -29,12 +32,16 @@ import { useMeters } from "@/lib/meters/useMeters";
 
 export function AllowancePlanFormDialog({
   plan,
+  revision,
   onClose,
   onSaved,
+  returnFocus,
 }: {
   plan?: AllowancePlan;
+  revision?: AllowancePlanRevision;
   onClose: () => void;
   onSaved: (plan: AllowancePlan) => void;
+  returnFocus?: () => void;
 }) {
   // Capture the edited version so a background refetch cannot overwrite an unsaved form.
   const [initial] = useState(plan);
@@ -44,13 +51,13 @@ export function AllowancePlanFormDialog({
   const meters = useMeters(context, !initial);
   const [values, setValues] = useState({
     key: initial?.key ?? "",
-    name: initial?.name ?? "",
+    name: revision?.name ?? initial?.name ?? "",
     meterKey: initial?.meterKey ?? "",
-    quantity: String(initial?.quantity ?? ""),
-    rolloverCap: String(initial?.rolloverCap ?? 0),
+    quantity: String(revision?.quantity ?? initial?.quantity ?? ""),
+    rolloverCap: String(revision?.rolloverCap ?? initial?.rolloverCap ?? 0),
     intervalCount: String(initial?.intervalCount ?? 1),
     intervalUnit: initial?.intervalUnit ?? ("month" as AllowanceIntervalUnit),
-    enabled: initial?.enabled ?? true,
+    enabled: revision?.enabled ?? initial?.enabled ?? true,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [conflict, setConflict] = useState(false);
@@ -108,6 +115,12 @@ export function AllowancePlanFormDialog({
     >
       <DialogContent
         className="max-h-[calc(100svh-2rem)] overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          if (returnFocus) {
+            event.preventDefault();
+            returnFocus();
+          }
+        }}
         onEscapeKeyDown={(event) => {
           if (pending) event.preventDefault();
         }}
@@ -115,11 +128,19 @@ export function AllowancePlanFormDialog({
           if (pending) event.preventDefault();
         }}
       >
-        <DialogTitle>{initial ? "Edit allowance plan" : "Create allowance plan"}</DialogTitle>
+        <DialogTitle>
+          {revision
+            ? `Use settings from version ${revision.version}`
+            : initial
+              ? "Edit allowance plan"
+              : "Create allowance plan"}
+        </DialogTitle>
         <DialogDescription>
-          {initial
-            ? "Changes apply to customers following this plan at their next renewal. Customer overrides stay in place."
-            : "Define recurring units for one meter, then assign this plan to customers. An allowance plan does not charge customers."}
+          {revision
+            ? "Review the earlier settings before publishing a new version. The new version applies to customers following this plan at their next renewal."
+            : initial
+              ? "Changes apply to customers following this plan at their next renewal. Customer overrides stay in place."
+              : "Define recurring units for one meter, then assign this plan to customers. An allowance plan does not charge customers."}
         </DialogDescription>
         <form className="mt-5 space-y-5" onSubmit={submit} noValidate aria-busy={pending}>
           <PlanField
@@ -300,7 +321,13 @@ export function AllowancePlanFormDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={pending || conflict}>
-              {pending ? "Saving plan…" : initial ? "Save changes" : "Create plan"}
+              {pending
+                ? "Saving plan…"
+                : revision
+                  ? "Publish new version"
+                  : initial
+                    ? "Save changes"
+                    : "Create plan"}
             </Button>
           </div>
         </form>

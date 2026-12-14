@@ -9,7 +9,10 @@ import { useProjectWorkspace } from "@/components/projects/project-workspace-cli
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { allowancePlanErrorMessage } from "@/lib/allowance-plans/allowance-plans.service";
+import {
+  type AllowancePlanRevision,
+  allowancePlanErrorMessage,
+} from "@/lib/allowance-plans/allowance-plans.service";
 import type { AllowancePlan } from "@/lib/allowance-plans/allowance-plans.types";
 import {
   useAllowancePlan,
@@ -17,14 +20,13 @@ import {
 } from "@/lib/allowance-plans/useAllowancePlans";
 import { APIError } from "@/lib/api/api-client";
 import { allowanceIntervalLabel, allowanceUTCDateTime } from "@/lib/balances/allowances.format";
+import { AllowancePlanAssignments, AllowancePlanRevisions } from "./allowance-plan-activity";
 import { AllowancePlanFormDialog } from "./allowance-plan-form-dialog";
 
 export function AllowancePlanDetailClient({ planKey }: { planKey: string }) {
   const { project, environment } = useProjectWorkspace();
   const context = { projectId: project.id, environment: environment.name };
   const query = useAllowancePlan(context, planKey, environment.activatedAt !== null);
-  const [editing, setEditing] = useState(false);
-  const [archiving, setArchiving] = useState(false);
   const baseHref = `/dashboard/${project.slug}/allowance-plans`;
   const plan = query.data;
   return (
@@ -56,74 +58,105 @@ export function AllowancePlanDetailClient({ planKey }: { planKey: string }) {
           </Button>
         </section>
       ) : plan ? (
-        <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="break-words font-[family-name:var(--font-bricolage-grotesque)] text-[28px] font-semibold tracking-[-0.04em]">
-                {plan.name}
-              </h1>
-              <code className="mt-1 block break-all text-xs text-muted-foreground">
-                {plan.key}
-              </code>
-            </div>
-            <div className="flex gap-2">
-              <Button size="compact" variant="quiet" onClick={() => setArchiving(true)}>
-                Archive plan
-              </Button>
-              <Button size="compact" variant="secondary" onClick={() => setEditing(true)}>
-                Edit plan
-              </Button>
-            </div>
-          </div>
-          <section className="mt-7 rounded-xl border border-border bg-card">
-            <dl className="divide-y divide-border">
-              <Detail label="Meter">
-                <Link
-                  className="font-mono text-xs text-primary underline underline-offset-4"
-                  href={`/dashboard/${project.slug}/meters/${encodeURIComponent(plan.meterKey)}`}
-                >
-                  {plan.meterKey}
-                </Link>
-              </Detail>
-              <Detail label="Units per renewal">{plan.quantity.toLocaleString()}</Detail>
-              <Detail label="Renewal interval">
-                Every {allowanceIntervalLabel(plan)} · UTC
-              </Detail>
-              <Detail label="Unused units">
-                {plan.rolloverCap === 0
-                  ? "Reset at renewal"
-                  : `Carry up to ${plan.rolloverCap.toLocaleString()} units`}
-              </Detail>
-              <Detail label="Status">
-                {plan.enabled ? "Issuing recurring grants" : "Recurring grants stopped"}
-              </Detail>
-              <Detail label="Updated">
-                {allowanceUTCDateTime(plan.updatedAt)} · Version {plan.version}
-              </Detail>
-            </dl>
-          </section>
-          <p className="mt-4 max-w-2xl text-xs leading-5 text-muted-foreground">
-            Assign this plan from a customer’s balance. Plan edits apply at each customer’s next
-            renewal. Customer-specific overrides and manual grants remain independent.
-          </p>
-          {editing ? (
-            <AllowancePlanFormDialog
-              key={`${project.id}:${environment.name}:${plan.id}`}
-              plan={plan}
-              onClose={() => setEditing(false)}
-              onSaved={() => setEditing(false)}
-            />
-          ) : null}
-          {archiving ? (
-            <ArchivePlanDialog
-              key={`${project.id}:${environment.name}:${plan.id}`}
-              plan={plan}
-              onClose={() => setArchiving(false)}
-            />
-          ) : null}
-        </>
+        <AllowancePlanOverview key={plan.id} plan={plan} projectSlug={project.slug} />
       ) : null}
     </div>
+  );
+}
+
+function AllowancePlanOverview({
+  plan,
+  projectSlug,
+}: {
+  plan: AllowancePlan;
+  projectSlug: string;
+}) {
+  const [editor, setEditor] = useState<{
+    trigger: HTMLButtonElement;
+    revision?: AllowancePlanRevision;
+  } | null>(null);
+  const [archiveTrigger, setArchiveTrigger] = useState<HTMLButtonElement | null>(null);
+  const assignmentsHeading = useRef<HTMLHeadingElement>(null);
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="break-words font-[family-name:var(--font-bricolage-grotesque)] text-[28px] font-semibold tracking-[-0.04em]">
+            {plan.name}
+          </h1>
+          <code className="mt-1 block break-all text-xs text-muted-foreground">{plan.key}</code>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            size="compact"
+            variant="quiet"
+            onClick={(event) => setArchiveTrigger(event.currentTarget)}
+          >
+            Archive plan
+          </Button>
+          <Button
+            size="compact"
+            variant="secondary"
+            onClick={(event) => setEditor({ trigger: event.currentTarget })}
+          >
+            Edit plan
+          </Button>
+        </div>
+      </div>
+      <section className="mt-7 rounded-xl border border-border bg-card">
+        <dl className="divide-y divide-border">
+          <Detail label="Meter">
+            <Link
+              className="font-mono text-xs text-primary underline underline-offset-4"
+              href={`/dashboard/${projectSlug}/meters/${encodeURIComponent(plan.meterKey)}`}
+            >
+              {plan.meterKey}
+            </Link>
+          </Detail>
+          <Detail label="Units per renewal">{plan.quantity.toLocaleString()}</Detail>
+          <Detail label="Renewal interval">Every {allowanceIntervalLabel(plan)} · UTC</Detail>
+          <Detail label="Unused units">
+            {plan.rolloverCap === 0
+              ? "Reset at renewal"
+              : `Carry up to ${plan.rolloverCap.toLocaleString()} units`}
+          </Detail>
+          <Detail label="Status">
+            {plan.enabled ? "Issuing recurring grants" : "Recurring grants stopped"}
+          </Detail>
+          <Detail label="Updated">
+            {allowanceUTCDateTime(plan.updatedAt)} · Version {plan.version}
+          </Detail>
+        </dl>
+      </section>
+      <p className="mt-4 max-w-2xl text-xs leading-5 text-muted-foreground">
+        Assign this plan from a customer’s balance. Plan edits apply at each customer’s next
+        renewal. Customer-specific overrides and manual grants remain independent.
+      </p>
+      <AllowancePlanAssignments plan={plan} headingRef={assignmentsHeading} />
+      <AllowancePlanRevisions
+        plan={plan}
+        onReview={(revision, trigger) => setEditor({ revision, trigger })}
+      />
+      {editor ? (
+        <AllowancePlanFormDialog
+          plan={plan}
+          revision={editor.revision}
+          onClose={() => setEditor(null)}
+          onSaved={() => setEditor(null)}
+          returnFocus={() => editor.trigger.focus()}
+        />
+      ) : null}
+      {archiveTrigger ? (
+        <ArchivePlanDialog
+          plan={plan}
+          onClose={() => setArchiveTrigger(null)}
+          returnFocus={(reviewAssignments) => {
+            if (reviewAssignments) assignmentsHeading.current?.focus();
+            else archiveTrigger.focus();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -134,7 +167,15 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
     </div>
   );
 }
-function ArchivePlanDialog({ plan, onClose }: { plan: AllowancePlan; onClose: () => void }) {
+function ArchivePlanDialog({
+  plan,
+  onClose,
+  returnFocus,
+}: {
+  plan: AllowancePlan;
+  onClose: () => void;
+  returnFocus: (reviewAssignments: boolean) => void;
+}) {
   const [snapshot] = useState(plan);
   const { project, environment } = useProjectWorkspace();
   const mutation = useAllowancePlanMutations({
@@ -143,8 +184,9 @@ function ArchivePlanDialog({ plan, onClose }: { plan: AllowancePlan; onClose: ()
   }).archive;
   const router = useRouter();
   const submitting = useRef(false);
+  const reviewAssignments = useRef(false);
   const [error, setError] = useState("");
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflict] = useState<"version" | "assignments" | null>(null);
   async function archive() {
     if (submitting.current || conflict) return;
     submitting.current = true;
@@ -156,8 +198,10 @@ function ArchivePlanDialog({ plan, onClose }: { plan: AllowancePlan; onClose: ()
       router.push(`/dashboard/${project.slug}/allowance-plans`);
     } catch (error) {
       setError(allowancePlanErrorMessage(error));
-      if (error instanceof APIError && error.code === "allowance_plan_version_conflict")
-        setConflict(true);
+      if (error instanceof APIError) {
+        if (error.code === "allowance_plan_version_conflict") setConflict("version");
+        if (error.code === "allowance_plan_in_use") setConflict("assignments");
+      }
     } finally {
       submitting.current = false;
     }
@@ -169,7 +213,12 @@ function ArchivePlanDialog({ plan, onClose }: { plan: AllowancePlan; onClose: ()
         if (!open && !mutation.isPending) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocus(reviewAssignments.current);
+        }}
+      >
         <DialogTitle>Archive {snapshot.name}?</DialogTitle>
         <DialogDescription>
           Only unused plans can be archived. Remove customer assignments and allow pending
@@ -179,16 +228,29 @@ function ArchivePlanDialog({ plan, onClose }: { plan: AllowancePlan; onClose: ()
         {error ? (
           <p role="alert" className="mt-4 text-sm text-destructive">
             {error}
-            {conflict ? " Close this dialog and reopen it to load the latest version." : ""}
+            {conflict === "version"
+              ? " Close this dialog and reopen it to load the latest version."
+              : ""}
           </p>
         ) : null}
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="quiet" onClick={onClose} disabled={mutation.isPending}>
             Cancel
           </Button>
-          <Button onClick={archive} disabled={mutation.isPending || conflict}>
-            {mutation.isPending ? "Archiving plan…" : "Archive plan"}
-          </Button>
+          {conflict === "assignments" ? (
+            <Button
+              onClick={() => {
+                reviewAssignments.current = true;
+                onClose();
+              }}
+            >
+              View assignments
+            </Button>
+          ) : (
+            <Button onClick={archive} disabled={mutation.isPending || conflict !== null}>
+              {mutation.isPending ? "Archiving plan…" : "Archive plan"}
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

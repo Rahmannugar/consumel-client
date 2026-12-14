@@ -26,6 +26,33 @@ const planSchema = z.object({
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
+const assignmentsSchema = z.object({
+  assignments: z.array(
+    z.object({
+      customerId: z.string().min(1),
+      customerName: z.string().nullish(),
+      retained: z.boolean(),
+      current: z.boolean(),
+      pending: z.boolean(),
+      pendingEffectiveAt: z.string().datetime().nullish(),
+    }),
+  ),
+  nextCursor: z.string().nullish(),
+});
+const revisionsSchema = z.object({
+  revisions: z.array(
+    planSchema
+      .pick({ version: true, name: true, quantity: true, rolloverCap: true, enabled: true })
+      .extend({
+        sourceType: z.enum(["dashboard_user", "api_key"]),
+        sourceId: z.string().uuid(),
+        createdAt: planSchema.shape.createdAt,
+      }),
+  ),
+  nextCursor: z.string().nullish(),
+});
+
+export type AllowancePlanRevision = z.infer<typeof revisionsSchema>["revisions"][number];
 export function allowancePlansPath(context: BalanceContext) {
   return `/v1/projects/${encodeURIComponent(context.projectId)}/environments/${context.environment}/allowance-plans`;
 }
@@ -59,6 +86,37 @@ export async function loadAllowancePlan(context: BalanceContext, key: string) {
   return parsePlan(
     await apiRequest(`${allowancePlansPath(context)}/${encodeURIComponent(key)}`),
   );
+}
+async function loadPlanPage<T>(
+  context: BalanceContext,
+  key: string,
+  resource: "assignments" | "revisions",
+  cursor: string | null,
+  schema: z.ZodType<T>,
+) {
+  const params = new URLSearchParams({ limit: "25" });
+  if (cursor) params.set("cursor", cursor);
+  const response = await apiRequest(
+    `${allowancePlansPath(context)}/${encodeURIComponent(key)}/${resource}?${params}`,
+  );
+  const result = schema.safeParse(response);
+  if (!result.success)
+    throw new APIError(502, "invalid_response", `Consumel returned invalid plan ${resource}.`);
+  return result.data;
+}
+export function loadAllowancePlanAssignments(
+  context: BalanceContext,
+  key: string,
+  cursor: string | null,
+) {
+  return loadPlanPage(context, key, "assignments", cursor, assignmentsSchema);
+}
+export function loadAllowancePlanRevisions(
+  context: BalanceContext,
+  key: string,
+  cursor: string | null,
+) {
+  return loadPlanPage(context, key, "revisions", cursor, revisionsSchema);
 }
 export async function createAllowancePlan(
   context: BalanceContext,
