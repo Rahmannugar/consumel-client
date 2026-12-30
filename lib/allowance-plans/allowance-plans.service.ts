@@ -7,6 +7,7 @@ import type {
   AllowancePlan,
   AllowancePlansResponse,
   AllowanceSourceInput,
+  AssignCustomersInput,
   CreateAllowancePlanInput,
   UpdateAllowancePlanInput,
 } from "./allowance-plans.types";
@@ -164,4 +165,62 @@ export function allowancePlanErrorMessage(error: unknown) {
   return error instanceof APIError
     ? error.message
     : "Consumel could not complete the allowance plan request. Try again.";
+}
+
+const assignmentResultsSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        customerId: z.string().min(1),
+        status: z.enum([
+          "assigned",
+          "already_assigned",
+          "protected",
+          "not_found",
+          "conflict",
+          "retryable",
+        ]),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+
+export type CustomerAssignmentResult = z.infer<
+  typeof assignmentResultsSchema
+>["results"][number];
+
+export function parseAssignmentResults(
+  value: unknown,
+  customerIds: string[],
+): CustomerAssignmentResult[] {
+  const response = assignmentResultsSchema.safeParse(value);
+  const expected = new Set(customerIds);
+  if (
+    !response.success ||
+    response.data.results.some((result) => !expected.delete(result.customerId)) ||
+    expected.size > 0
+  ) {
+    throw new APIError(
+      502,
+      "invalid_response",
+      "Consumel could not verify every assignment. Check customer assignments before retrying.",
+    );
+  }
+  return response.data.results;
+}
+
+export async function assignPlanCustomers(
+  context: BalanceContext,
+  key: string,
+  input: AssignCustomersInput,
+) {
+  const response = await apiRequest(
+    `${allowancePlansPath(context)}/${encodeURIComponent(key)}/assignments`,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+  return parseAssignmentResults(response, input.customerIds);
 }

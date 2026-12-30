@@ -14,6 +14,7 @@ import {
   useAllowancePlanRevisions,
 } from "@/lib/allowance-plans/useAllowancePlans";
 import { allowanceUTCDateTime } from "@/lib/balances/allowances.format";
+import { AssignCustomers } from "./assign-customers";
 
 export function AllowancePlanAssignments({
   plan,
@@ -34,19 +35,22 @@ export function AllowancePlanAssignments({
       aria-labelledby="plan-assignments"
       className="mt-8 rounded-xl border border-border bg-card"
     >
-      <header className="px-5 py-4">
-        <h2
-          id="plan-assignments"
-          ref={headingRef}
-          tabIndex={-1}
-          className="scroll-mt-20 text-sm font-semibold"
-        >
-          Customer assignments
-        </h2>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          These customers must finish switching or detach from the plan before you can archive
-          it.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="min-w-0 flex-1 basis-72">
+          <h2
+            id="plan-assignments"
+            ref={headingRef}
+            tabIndex={-1}
+            className="scroll-mt-20 text-sm font-semibold"
+          >
+            Customer assignments
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            To archive this plan, wait for scheduled switches to finish and detach any remaining
+            customers.
+          </p>
+        </div>
+        <AssignCustomers plan={plan} />
       </header>
       <PlanActivityPage
         query={query}

@@ -22,6 +22,7 @@ import { APIError } from "@/lib/api/api-client";
 import { allowanceIntervalLabel, allowanceUTCDateTime } from "@/lib/balances/allowances.format";
 import { AllowancePlanAssignments, AllowancePlanRevisions } from "./allowance-plan-activity";
 import { AllowancePlanFormDialog } from "./allowance-plan-form-dialog";
+import { PlanSegments } from "./plan-segments";
 
 export function AllowancePlanDetailClient({ planKey }: { planKey: string }) {
   const { project, environment } = useProjectWorkspace();
@@ -129,9 +130,10 @@ function AllowancePlanOverview({
         </dl>
       </section>
       <p className="mt-4 max-w-2xl text-xs leading-5 text-muted-foreground">
-        Assign this plan from a customer’s balance. Plan edits apply at each customer’s next
-        renewal. Customer-specific overrides and manual grants remain independent.
+        Plan edits apply at each customer’s next renewal. To switch plans or manage an override,
+        open the customer’s balance.
       </p>
+      <PlanSegments plan={plan} />
       <AllowancePlanAssignments plan={plan} headingRef={assignmentsHeading} />
       <AllowancePlanRevisions
         plan={plan}
@@ -151,7 +153,8 @@ function AllowancePlanOverview({
           plan={plan}
           onClose={() => setArchiveTrigger(null)}
           returnFocus={(reviewAssignments) => {
-            if (reviewAssignments) assignmentsHeading.current?.focus();
+            if (reviewAssignments)
+              (document.getElementById("segments") ?? assignmentsHeading.current)?.focus();
             else archiveTrigger.focus();
           }}
         />
@@ -221,9 +224,8 @@ function ArchivePlanDialog({
       >
         <DialogTitle>Archive {snapshot.name}?</DialogTitle>
         <DialogDescription>
-          Only unused plans can be archived. Remove customer assignments and allow pending
-          changes to take effect first. Existing renewal history is retained, and the plan key
-          cannot be reused.
+          Archive empty segments, remove customer assignments and allow pending changes to take
+          effect first. Existing renewal history is retained, and the plan key cannot be reused.
         </DialogDescription>
         {error ? (
           <p role="alert" className="mt-4 text-sm text-destructive">
@@ -244,7 +246,7 @@ function ArchivePlanDialog({
                 onClose();
               }}
             >
-              View assignments
+              Review plan usage
             </Button>
           ) : (
             <Button onClick={archive} disabled={mutation.isPending || conflict !== null}>

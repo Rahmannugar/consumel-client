@@ -1,15 +1,11 @@
 "use client";
 
-import { CalendarBlankIcon } from "@phosphor-icons/react";
-import { ByteDatePicker } from "byte-datepicker";
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useApplicationTheme } from "@/components/application/application-theme";
 import { MeterCombobox } from "@/components/balances/meter-combobox";
 import { useProjectWorkspace } from "@/components/projects/project-workspace-client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -18,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { allowanceStartISO } from "@/lib/allowance-plans/allowance-plan.validation";
 import { allowancePlanErrorMessage } from "@/lib/allowance-plans/allowance-plans.service";
 import {
   useAllowancePlans,
@@ -28,6 +25,7 @@ import { allowanceIntervalLabel, allowanceUTCDateTime } from "@/lib/balances/all
 import type { RecurringAllowance } from "@/lib/balances/allowances.types";
 import { useAllowance } from "@/lib/balances/useAllowance";
 import { useMeters } from "@/lib/meters/useMeters";
+import { AllowanceStartFields, useAllowanceStart } from "./allowance-start-fields";
 
 export function AllowanceSourceDialog({
   customerId,
@@ -174,15 +172,10 @@ function SourceForm({
   const plans = useAllowancePlans(context, meterKey, !detach);
   const save = useSaveAllowanceSource(context, customerId, meterKey);
   const [planKey, setPlanKey] = useState(policy?.assignedPlan?.key ?? "");
-  const [start, setStart] = useState(() => {
-    const date = new Date();
-    return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-  });
-  const [startTime, setStartTime] = useState(() => new Date().toISOString().slice(11, 16));
+  const { start, setStart, startTime, setStartTime } = useAllowanceStart();
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const submitting = useRef(false);
-  const { resolvedTheme } = useApplicationTheme();
   const rows = plans.data?.pages.flatMap((page) => page.plans) ?? [];
   const selected = rows.find((plan) => plan.key === planKey);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -192,28 +185,11 @@ function SourceForm({
       setError("Choose an available allowance plan.");
       return;
     }
-    if (
-      !policy &&
-      (!/^\d{2}:\d{2}$/.test(startTime) ||
-        Number(startTime.slice(0, 2)) > 23 ||
-        Number(startTime.slice(3, 5)) > 59 ||
-        start.getFullYear() < 2000 ||
-        start.getFullYear() > 9998)
-    ) {
+    const startsAt = policy?.startsAt ?? allowanceStartISO(start, startTime);
+    if (!startsAt) {
       setError("Choose a valid UTC start date and time.");
       return;
     }
-    const startsAt =
-      policy?.startsAt ??
-      new Date(
-        Date.UTC(
-          start.getFullYear(),
-          start.getMonth(),
-          start.getDate(),
-          Number(startTime.slice(0, 2)),
-          Number(startTime.slice(3, 5)),
-        ),
-      ).toISOString();
     submitting.current = true;
     onPending(true);
     setError("");
@@ -313,61 +289,13 @@ function SourceForm({
         </div>
       ) : null}
       {!policy ? (
-        <div>
-          <Label htmlFor="source-start">
-            Renewal start date (UTC){" "}
-            <span aria-hidden="true" className="text-destructive">
-              *
-            </span>
-          </Label>
-          <ByteDatePicker
-            value={start}
-            onChange={(date) => {
-              if (date) setStart(date);
-            }}
-            includeDays
-            formatString="dd mmm yyyy"
-            hideInput
-            required
-            disabled={save.isPending}
-            theme={resolvedTheme}
-          >
-            {({ open, isOpen, formattedValue }) => (
-              <button
-                id="source-start"
-                type="button"
-                className="mt-2 flex h-11 w-full items-center justify-between rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
-                onClick={open}
-                disabled={save.isPending}
-                aria-label="Renewal start date (UTC, required)"
-                aria-haspopup="dialog"
-                aria-expanded={isOpen}
-              >
-                <span>{formattedValue}</span>
-                <CalendarBlankIcon aria-hidden="true" />
-              </button>
-            )}
-          </ByteDatePicker>
-          <Label className="mt-3" htmlFor="source-time">
-            Start time (UTC){" "}
-            <span aria-hidden="true" className="text-destructive">
-              *
-            </span>
-          </Label>
-          <Input
-            id="source-time"
-            type="time"
-            step={60}
-            className="mt-2"
-            value={startTime}
-            onChange={(event) => setStartTime(event.target.value)}
-            required
-            disabled={save.isPending}
-          />
-          <p className="mt-2 text-xs text-muted-foreground">
-            A past start grants the full current period without earlier credits or proration.
-          </p>
-        </div>
+        <AllowanceStartFields
+          start={start}
+          startTime={startTime}
+          setStart={setStart}
+          setStartTime={setStartTime}
+          pending={save.isPending}
+        />
       ) : (
         <p className="rounded-lg bg-muted p-3 text-xs leading-5">
           The current period is preserved.{" "}

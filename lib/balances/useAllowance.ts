@@ -48,6 +48,9 @@ export function useSaveAllowance(
           }),
         ),
         client.invalidateQueries({
+          queryKey: ["segment-members", context.projectId, context.environment],
+        }),
+        client.invalidateQueries({
           queryKey: ["allowance-plan-assignments", context.projectId, context.environment],
         }),
       ]);

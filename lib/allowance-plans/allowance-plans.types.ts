@@ -38,3 +38,9 @@ export type AllowanceSourceInput = {
   startsAt: string;
   version: number;
 };
+
+export type AssignCustomersInput = {
+  customerIds: string[];
+  startsAt: string;
+  version: number;
+};

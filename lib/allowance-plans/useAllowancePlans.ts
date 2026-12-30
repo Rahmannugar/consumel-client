@@ -5,6 +5,7 @@ import { APIError } from "@/lib/api/api-client";
 import type { BalanceContext } from "@/lib/balances/balances.types";
 import {
   archiveAllowancePlan,
+  assignPlanCustomers,
   createAllowancePlan,
   loadAllowancePlan,
   loadAllowancePlanAssignments,
@@ -16,6 +17,7 @@ import {
 import type {
   AllowancePlan,
   AllowanceSourceInput,
+  AssignCustomersInput,
   CreateAllowancePlanInput,
   UpdateAllowancePlanInput,
 } from "./allowance-plans.types";
@@ -83,14 +85,13 @@ export function useAllowancePlanMutations(context: BalanceContext) {
       onSuccess: refresh,
       onError: async (error, plan) => {
         if (error instanceof APIError && error.code === "allowance_plan_in_use") {
-          await client.invalidateQueries({
-            queryKey: [
-              "allowance-plan-assignments",
-              context.projectId,
-              context.environment,
-              plan.key,
-            ],
-          });
+          await Promise.all(
+            ["allowance-plan-assignments", "allowance-segments"].map((key) =>
+              client.invalidateQueries({
+                queryKey: [key, context.projectId, context.environment, plan.key],
+              }),
+            ),
+          );
         } else {
           await onError(error);
         }
@@ -122,6 +123,9 @@ export function useSaveAllowanceSource(
           }),
         ),
         client.invalidateQueries({
+          queryKey: ["segment-members", context.projectId, context.environment],
+        }),
+        client.invalidateQueries({
           queryKey: ["allowance-plan-assignments", context.projectId, context.environment],
         }),
       ]);
@@ -131,6 +135,41 @@ export function useSaveAllowanceSource(
         await client.invalidateQueries({
           queryKey: ["allowance", context.projectId, context.environment, customerId, meterKey],
         });
+    },
+  });
+}
+
+export function useAssignPlanCustomers(context: BalanceContext, planKey: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AssignCustomersInput) => assignPlanCustomers(context, planKey, input),
+    retry: false,
+    onSettled: async (_, error, input) => {
+      // A lost response may follow a partial commit. Refresh affected reads even on error.
+      const ids = new Set(input.customerIds);
+      const customerReads = new Set([
+        "allowance",
+        "allowance-periods",
+        "balances",
+        "balance",
+        "balance-grants",
+        "balance-activity",
+      ]);
+      await client.invalidateQueries({
+        predicate: ({ queryKey: [resource, project, environment, subject] }) => {
+          if (
+            project !== context.projectId ||
+            environment !== context.environment ||
+            typeof subject !== "string"
+          )
+            return false;
+          if (resource === "allowance-plan-assignments") return subject === planKey;
+          if (resource === "allowance-plan") return !!error && subject === planKey;
+          return (
+            typeof resource === "string" && customerReads.has(resource) && ids.has(subject)
+          );
+        },
+      });
     },
   });
 }

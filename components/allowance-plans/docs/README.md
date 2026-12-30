@@ -32,3 +32,18 @@ quantity to 3,000 in version 2.
 
 Publish synchronized copies with the allowance guide when `consumel-docs` is
 built. These client-owned assets are the publishing source.
+
+## Bulk assignment and segment membership
+
+The Light Mode captures use a disposable Sandbox project on 31 December 2026
+in Lagos. Gold version 1 grants 1,000 API calls each month on the prepaid
+`api_calls` meter with no rollover.
+
+- [Bulk assignment](bulk-allowance-assignment-light-v1.png) starts at
+  23:33 UTC on 30 December. Customer `cust_56` already follows Gold.
+  Customers `cust_64` and `cust_65` have no allowance on this meter.
+- [Assignment results](bulk-allowance-results-light-v1.png) show the two new
+  assignments alongside the existing one.
+- [Segment membership](allowance-segment-light-v1.png) shows `cust_6` after
+  joining Early access. [Removal](leave-allowance-segment-light-v1.png)
+  explains when issuance stops. Capture the confirmation before submitting.
