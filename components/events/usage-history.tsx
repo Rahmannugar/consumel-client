@@ -127,10 +127,10 @@ export function UsageHistory({
                       <button
                         type="button"
                         className="after:absolute after:inset-0 focus-visible:outline-none"
-                        aria-label={`Inspect usage operation ${operation.id}`}
+                        aria-label={`Inspect ${operation.reconciled ? "reconciled " : ""}usage operation ${operation.id}`}
                         onClick={() => setSelected(operation)}
                       >
-                        <UsageOutcomeBadge status={operation.status} />
+                        <UsageOutcomeBadge operation={operation} />
                       </button>
                     </td>
                     <td className="px-5 py-4 font-mono text-xs">

@@ -76,6 +76,7 @@ export function isUsageOperation(value: unknown): value is UsageOperation {
     typeof value.balanceDebited === "number" &&
     (value.remainingBalance === null || typeof value.remainingBalance === "number") &&
     typeof value.billable === "boolean" &&
+    typeof value.reconciled === "boolean" &&
     typeof value.replayCount === "number" &&
     (value.lastReplayedAt === null || typeof value.lastReplayedAt === "string") &&
     typeof value.createdAt === "string"

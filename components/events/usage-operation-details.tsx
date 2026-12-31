@@ -1,18 +1,30 @@
 "use client";
 
+import { XIcon } from "@phosphor-icons/react";
+import { useProjectWorkspace } from "@/components/projects/project-workspace-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { UsageOperation } from "@/lib/events/events.types";
+import { useReconciliation } from "@/lib/events/useReconciliation";
+import { ReconciliationSection } from "./reconciliation-section";
 
-export function UsageOutcomeBadge({ status }: { status: UsageOperation["status"] }) {
+export function UsageOutcomeBadge({ operation }: { operation: UsageOperation }) {
+  const { status, reconciled } = operation;
   return (
-    <span
-      className={
-        status === "accepted"
-          ? "rounded-full bg-emerald-500/12 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
-          : "rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"
-      }
-    >
-      {status === "accepted" ? "Allowed" : "Blocked"}
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span
+        className={
+          status === "accepted"
+            ? "rounded-full bg-emerald-500/12 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+            : "rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"
+        }
+      >
+        {status === "accepted" ? "Allowed" : "Blocked"}
+      </span>
+      {reconciled ? (
+        <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+          Reconciled
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -24,11 +36,29 @@ export function UsageOperationDialog({
   operation: UsageOperation;
   onClose: () => void;
 }) {
+  const { project, environment } = useProjectWorkspace();
+  const reconciliation = useReconciliation(
+    { projectId: project.id, environment: environment.name },
+    operation,
+  );
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogTitle>Usage operation</DialogTitle>
-        <DialogDescription>Details for this usage request.</DialogDescription>
+    <Dialog open onOpenChange={(open) => !open && !reconciliation.pending && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <div className="flex items-center justify-between gap-2">
+          <DialogTitle>Usage operation</DialogTitle>
+          <button
+            type="button"
+            aria-label="Close"
+            disabled={reconciliation.pending}
+            onClick={onClose}
+            className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+          >
+            <XIcon className="size-4" />
+          </button>
+        </div>
+        <DialogDescription className="sr-only">
+          Details for this usage request.
+        </DialogDescription>
         <dl className="mt-3 grid gap-px overflow-hidden rounded-lg border border-border bg-border text-sm sm:grid-cols-2">
           <OperationDetail
             label="Outcome"
@@ -73,6 +103,9 @@ export function UsageOperationDialog({
             ) : null}
           </dl>
         </details>
+        {operation.status === "accepted" ? (
+          <ReconciliationSection workflow={reconciliation} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

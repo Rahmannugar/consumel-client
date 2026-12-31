@@ -157,10 +157,10 @@ function OperationRow({
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Inspect ${operation.status === "accepted" ? "allowed" : "blocked"} usage operation ${operation.id}`}
+          aria-label={`Inspect ${operation.status === "accepted" ? "allowed" : "blocked"} ${operation.reconciled ? "reconciled " : ""}usage operation ${operation.id}`}
           className="after:absolute after:inset-0 focus-visible:outline-none"
         >
-          <UsageOutcomeBadge status={operation.status} />
+          <UsageOutcomeBadge operation={operation} />
         </button>
       </td>
       <td className="px-5 py-4 font-mono text-xs">{operation.customerId}</td>

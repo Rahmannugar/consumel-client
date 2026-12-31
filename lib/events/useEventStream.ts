@@ -11,6 +11,7 @@ import type {
   UsageOperation,
 } from "./events.types";
 import { eventsQueryKey } from "./useEvents";
+import { invalidateUsage } from "./useReconciliation";
 
 export function useEventStream(
   context: EventsContext,
@@ -37,7 +38,16 @@ export function useEventStream(
       } catch {
         return;
       }
-      if (!isUsageOperation(operation) || !matchesFilter(operation, filter)) return;
+      if (!isUsageOperation(operation)) return;
+      if (operation.reconciled) {
+        // Refresh in place so reconciliation cannot move historical usage to the top.
+        invalidateUsage(queryClient, { projectId, environment }, operation);
+        void queryClient.invalidateQueries({
+          queryKey: ["reconciliation", projectId, environment, operation.id],
+        });
+        return;
+      }
+      if (!matchesFilter(operation, filter)) return;
       queryClient.setQueryData<InfiniteData<OperationsResponse>>(key, (current) =>
         prependOperation(current, operation, pageSize),
       );

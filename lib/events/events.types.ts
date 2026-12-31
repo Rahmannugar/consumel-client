@@ -13,6 +13,7 @@ export type UsageOperation = {
   balanceDebited: number;
   remainingBalance: number | null;
   billable: boolean;
+  reconciled: boolean;
   replayCount: number;
   lastReplayedAt: string | null;
   createdAt: string;

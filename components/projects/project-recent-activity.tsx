@@ -74,10 +74,10 @@ export function ProjectRecentActivity() {
                 type="button"
                 className="w-full px-5 py-4 text-left transition-colors hover:bg-secondary/45 focus-visible:bg-secondary/45 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-6"
                 onClick={() => setSelected(operation)}
-                aria-label={`Inspect usage operation ${operation.id}`}
+                aria-label={`Inspect ${operation.reconciled ? "reconciled " : ""}usage operation ${operation.id}`}
               >
                 <div className="flex items-center justify-between gap-4">
-                  <UsageOutcomeBadge status={operation.status} />
+                  <UsageOutcomeBadge operation={operation} />
                   <time
                     className="text-xs text-muted-foreground"
                     dateTime={operation.createdAt}

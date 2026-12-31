@@ -224,6 +224,7 @@ function ActivityRow({ item }: { item: BalanceActivity }) {
     add: "Quantity added",
     set: "Balance adjusted",
     usage: "Usage processed",
+    reconciliation: "Usage reconciled",
     expiration: "Quantity expired",
   } as const;
   const sourceLabel = activitySourceLabel(item.sourceType);

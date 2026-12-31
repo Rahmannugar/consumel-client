@@ -166,6 +166,7 @@ function isBalanceActivityResponse(value: unknown): value is BalanceActivityResp
           item.kind === "add" ||
           item.kind === "set" ||
           item.kind === "usage" ||
+          item.kind === "reconciliation" ||
           item.kind === "expiration") &&
         typeof item.quantityChange === "number" &&
         Number.isSafeInteger(item.quantityChange) &&
